@@ -167,14 +167,19 @@ class DipRecoveryBot {
   private maybeEnter(state: BarsState, close: number) {
     if (this.cooldownLeft > 0) return [];
     if (state.seq > CONFIG.lastEntrySeq) return [];
-    const average = this.closes.mean();
-    if (average === null) return [];
-    if (!isDownByBps(close, average, CONFIG.dipBps)) return [];
-    const low = this.closes.lowOfLast(CONFIG.lowLen);
-    if (!isUpByBps(close, low, CONFIG.recoveryBps)) return [];
+    if (!this.isDipRecovering(close)) return [];
     const cash = state.cash;
     if (cash < BigInt(state.hello.fees.min_notional_quote_units)) return [];
     return [{ side: 'buy' as const, symbol: ASSET, notional_quote_units: cash, max_slippage_bps: CONFIG.maxSlippageBps }];
+  }
+
+  /** Entry signal: close below the SMA by DIP_BPS and already recovering off the recent low. */
+  private isDipRecovering(close: number): boolean {
+    const average = this.closes.mean();
+    if (average === null) return false;
+    if (!isDownByBps(close, average, CONFIG.dipBps)) return false;
+    const low = this.closes.lowOfLast(CONFIG.lowLen);
+    return isUpByBps(close, low, CONFIG.recoveryBps);
   }
 }
 
